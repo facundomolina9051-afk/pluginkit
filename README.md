@@ -1,0 +1,2 @@
+# pluginkit
+kitPlugin
