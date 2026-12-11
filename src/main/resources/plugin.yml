@@ -1,0 +1,19 @@
+name: FacuKits
+version: '1.0'
+main: com.facumc.kits.FacuKits
+api-version: '26.3'
+commands:
+  kit:
+    description: Reclama un kit disponible en tu mundo actual
+    usage: /kit <nombre>
+  kits:
+    description: Muestra los kits disponibles en tu mundo actual
+    usage: /kits
+  crearkit:
+    description: Crea un kit con tu inventario actual para el mundo en el que estás
+    usage: /crearkit <nombre> <segundos>
+    permission: facukits.admin
+  jtkit:
+    description: Junta dos mundos para que compartan los mismos kits
+    usage: /jtkit <mundo_a_juntar> <mundo_destino>
+    permission: facukits.admin
