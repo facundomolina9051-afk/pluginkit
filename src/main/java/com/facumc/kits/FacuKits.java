@@ -30,6 +30,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
         getCommand("kits").setExecutor(this);
         getCommand("crearkit").setExecutor(this);
         getCommand("jtkit").setExecutor(this);
+        getCommand("facukit").setExecutor(this);
         getLogger().info("FacuKits activado correctamente en Paper 26.3!");
     }
 
@@ -46,6 +47,21 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         String cmd = command.getName().toLowerCase();
+
+        // Comando /facukit reload (Se puede usar en consola o juego)
+        if (cmd.equals("facukit")) {
+            if (!sender.hasPermission("facukits.admin")) {
+                sender.sendMessage(Component.text("No tienes permiso para usar este comando.", NamedTextColor.RED));
+                return true;
+            }
+            if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
+                reloadConfig();
+                sender.sendMessage(Component.text("¡Configuración de FacuKits recargada correctamente!", NamedTextColor.GREEN));
+                return true;
+            }
+            sender.sendMessage(Component.text("Uso correcto: /facukit reload", NamedTextColor.RED));
+            return true;
+        }
 
         // Comando /jtkit <mundo_a_juntar> <mundo_destino> (Se puede usar en consola o juego)
         if (cmd.equals("jtkit")) {
@@ -195,11 +211,3 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
             }
 
             player.sendMessage(Component.text("¡Has reclamado el kit ", NamedTextColor.GREEN)
-                    .append(Component.text(nombreKit, NamedTextColor.YELLOW))
-                    .append(Component.text("!", NamedTextColor.GREEN)));
-            return true;
-        }
-
-        return false;
-    }
-}
