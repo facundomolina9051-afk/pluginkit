@@ -1,0 +1,8 @@
+# Vinculación de mundos (mundo_origen: mundo_destino)
+mundos-juntos:
+  minapvp: survival
+  survival_nether: survival
+  survival_end: survival
+
+# Kits guardados por mundo destino
+kits: {}
