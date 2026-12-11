@@ -17,3 +17,7 @@ commands:
     description: Junta dos mundos para que compartan los mismos kits
     usage: /jtkit <mundo_a_juntar> <mundo_destino>
     permission: facukits.admin
+  facukit:
+    description: Comandos administrativos de FacuKits
+    usage: /facukit reload
+    permission: facukits.admin
