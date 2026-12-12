@@ -22,7 +22,6 @@ import java.util.UUID;
 
 public class FacuKits extends JavaPlugin implements CommandExecutor {
 
-    // Guarda cooldowns por Jugador -> "mundoDestino:nombreKit" -> Timestamp
     private final Map<UUID, Map<String, Long>> cooldowns = new HashMap<>();
 
     @Override
@@ -41,7 +40,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
         if (comando != null) {
             comando.setExecutor(this);
         } else {
-            getLogger().warning("El comando '" + nombre + "' no está registrado en plugin.yml");
+            getLogger().warning("El comando '" + nombre + "' no esta registrado en plugin.yml");
         }
     }
 
@@ -55,7 +54,6 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         String cmd = command.getName().toLowerCase();
 
-        // Comando /facukit <reload|cooldown|reset>
         if (cmd.equals("facukit")) {
             if (!sender.hasPermission("facukits.admin")) {
                 sender.sendMessage(Component.text("No tienes permiso para usar este comando.", NamedTextColor.RED));
@@ -63,21 +61,19 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
             }
 
             if (args.length == 0) {
-                sender.sendMessage(Component.text("Usos: /facukit reload | /facukit cooldown <kit> <segundos> [mundo] | /facukit reset <jugador> <kit>", NamedTextColor.RED));
+                sender.sendMessage(Component.text("Usos: /facukit reload | /facukit cooldown [kit] [segundos] [mundo] | /facukit reset [jugador] [kit]", NamedTextColor.RED));
                 return true;
             }
 
-            // Subcomando: /facukit reload
             if (args[0].equalsIgnoreCase("reload")) {
                 reloadConfig();
-                sender.sendMessage(Component.text("¡Configuración de FacuKits recargada correctamente!", NamedTextColor.GREEN));
+                sender.sendMessage(Component.text("Configuracion de FacuKits recargada correctamente!", NamedTextColor.GREEN));
                 return true;
             }
 
-            // Subcomando: /facukit cooldown <kit> <segundos> [mundo]
             if (args[0].equalsIgnoreCase("cooldown")) {
                 if (args.length < 3 || args.length > 4) {
-                    sender.sendMessage(Component.text("Uso: /facukit cooldown <kit> <segundos> [mundo] (pon 0 para quitarlo)", NamedTextColor.RED));
+                    sender.sendMessage(Component.text("Uso: /facukit cooldown [kit] [segundos] [mundo]", NamedTextColor.RED));
                     return true;
                 }
 
@@ -85,9 +81,11 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
                 long nuevosSegundos;
                 try {
                     nuevosSegundos = Long.parseLong(args[2]);
-                    if (nuevosSegundos < 0) throw new NumberFormatException();
+                    if (nuevosSegundos < 0) {
+                        throw new NumberFormatException();
+                    }
                 } catch (NumberFormatException e) {
-                    sender.sendMessage(Component.text("Los segundos deben ser un número válido (0 o mayor).", NamedTextColor.RED));
+                    sender.sendMessage(Component.text("Los segundos deben ser un numero valido (0 o mayor).", NamedTextColor.RED));
                     return true;
                 }
 
@@ -97,7 +95,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
                 } else if (sender instanceof Player player) {
                     mundoObjetivo = obtenerMundoEfectivo(player.getWorld().getName());
                 } else {
-                    sender.sendMessage(Component.text("Desde consola debes especificar el mundo: /facukit cooldown <kit> <segundos> <mundo>", NamedTextColor.RED));
+                    sender.sendMessage(Component.text("Desde consola debes poner el mundo: /facukit cooldown [kit] [segundos] [mundo]", NamedTextColor.RED));
                     return true;
                 }
 
@@ -111,37 +109,29 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
                 saveConfig();
 
                 if (nuevosSegundos == 0) {
-                    sender.sendMessage(Component.text("Cooldown eliminado del kit ", NamedTextColor.GREEN)
-                            .append(Component.text(nombreKit, NamedTextColor.YELLOW))
-                            .append(Component.text(" (" + mundoObjetivo + ").", NamedTextColor.GREEN)));
+                    sender.sendMessage(Component.text("Cooldown eliminado del kit " + nombreKit + " (" + mundoObjetivo + ").", NamedTextColor.GREEN));
                 } else {
-                    sender.sendMessage(Component.text("Cooldown del kit ", NamedTextColor.GREEN)
-                            .append(Component.text(nombreKit, NamedTextColor.YELLOW))
-                            .append(Component.text(" cambiado a " + nuevosSegundos + "s (" + mundoObjetivo + ").", NamedTextColor.GREEN)));
+                    sender.sendMessage(Component.text("Cooldown del kit " + nombreKit + " cambiado a " + nuevosSegundos + "s (" + mundoObjetivo + ").", NamedTextColor.GREEN));
                 }
                 return true;
             }
 
-            // Subcomando: /facukit reset <jugador> <kit> [mundo]
             if (args[0].equalsIgnoreCase("reset")) {
                 if (args.length < 3 || args.length > 4) {
-                    sender.sendMessage(Component.text("Uso: /facukit reset <jugador> <kit> [mundo]", NamedTextColor.RED));
+                    sender.sendMessage(Component.text("Uso: /facukit reset [jugador] [kit] [mundo]", NamedTextColor.RED));
                     return true;
                 }
 
                 Player objetivo = Bukkit.getPlayerExact(args[1]);
                 if (objetivo == null) {
-                    sender.sendMessage(Component.text("El jugador '" + args[1] + "' no está conectado.", NamedTextColor.RED));
+                    sender.sendMessage(Component.text("El jugador '" + args[1] + "' no esta conectado.", NamedTextColor.RED));
                     return true;
                 }
 
                 String nombreKit = args[2].toLowerCase();
-                String mundoObjetivo;
-                if (args.length == 4) {
-                    mundoObjetivo = obtenerMundoEfectivo(args[3]);
-                } else {
-                    mundoObjetivo = obtenerMundoEfectivo(objetivo.getWorld().getName());
-                }
+                String mundoObjetivo = (args.length == 4)
+                        ? obtenerMundoEfectivo(args[3])
+                        : obtenerMundoEfectivo(objetivo.getWorld().getName());
 
                 String claveCooldown = mundoObjetivo + ":" + nombreKit;
                 Map<String, Long> jugadorCooldowns = cooldowns.get(objetivo.getUniqueId());
@@ -149,10 +139,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
                     jugadorCooldowns.remove(claveCooldown);
                 }
 
-                sender.sendMessage(Component.text("Cooldown reiniciado para ", NamedTextColor.GREEN)
-                        .append(Component.text(objetivo.getName(), NamedTextColor.YELLOW))
-                        .append(Component.text(" en el kit ", NamedTextColor.GREEN))
-                        .append(Component.text(nombreKit, NamedTextColor.AQUA)));
+                sender.sendMessage(Component.text("Cooldown reiniciado para " + objetivo.getName() + " en el kit " + nombreKit + ".", NamedTextColor.GREEN));
                 return true;
             }
 
@@ -160,14 +147,13 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
             return true;
         }
 
-        // Comando /jtkit <mundo_a_juntar> <mundo_destino>
         if (cmd.equals("jtkit")) {
             if (!sender.hasPermission("facukits.admin")) {
                 sender.sendMessage(Component.text("No tienes permiso para usar este comando.", NamedTextColor.RED));
                 return true;
             }
             if (args.length != 2) {
-                sender.sendMessage(Component.text("Uso correcto: /jtkit <mundo_a_juntar> <mundo_destino>", NamedTextColor.RED));
+                sender.sendMessage(Component.text("Uso correcto: /jtkit [mundo_a_juntar] [mundo_destino]", NamedTextColor.RED));
                 return true;
             }
             String mundoOrigen = args[0].toLowerCase();
@@ -181,15 +167,10 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
             getConfig().set("mundos-juntos." + mundoOrigen, mundoDestino);
             saveConfig();
 
-            sender.sendMessage(Component.text("¡Listo! Ahora los kits de ", NamedTextColor.GREEN)
-                    .append(Component.text(mundoOrigen, NamedTextColor.YELLOW))
-                    .append(Component.text(" están juntados con ", NamedTextColor.GREEN))
-                    .append(Component.text(mundoDestino, NamedTextColor.YELLOW))
-                    .append(Component.text(".", NamedTextColor.GREEN)));
+            sender.sendMessage(Component.text("Listo! Ahora los kits de " + mundoOrigen + " estan juntados con " + mundoDestino + ".", NamedTextColor.GREEN));
             return true;
         }
 
-        // Los siguientes comandos requieren ser un jugador
         if (!(sender instanceof Player player)) {
             sender.sendMessage(Component.text("Este comando solo puede usarse dentro del juego.", NamedTextColor.RED));
             return true;
@@ -197,14 +178,13 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
 
         String mundoEfectivo = obtenerMundoEfectivo(player.getWorld().getName());
 
-        // Comando /crearkit <nombre> <cooldown_segundos>
         if (cmd.equals("crearkit")) {
             if (!player.hasPermission("facukits.admin")) {
                 player.sendMessage(Component.text("No tienes permiso para crear kits.", NamedTextColor.RED));
                 return true;
             }
             if (args.length != 2) {
-                player.sendMessage(Component.text("Uso correcto: /crearkit <nombre> <cooldown_segundos>", NamedTextColor.RED));
+                player.sendMessage(Component.text("Uso correcto: /crearkit [nombre] [cooldown_segundos]", NamedTextColor.RED));
                 return true;
             }
 
@@ -212,5 +192,35 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
             long segundos;
             try {
                 segundos = Long.parseLong(args[1]);
-                if (segundos < 0) throw new NumberFormatException();
+                if (segundos < 0) {
+                    throw new NumberFormatException();
+                }
             } catch (NumberFormatException e) {
+                player.sendMessage(Component.text("El cooldown debe ser un numero valido en segundos (ej. 3600).", NamedTextColor.RED));
+                return true;
+            }
+
+            List<ItemStack> items = new ArrayList<>();
+            for (ItemStack item : player.getInventory().getContents()) {
+                if (item != null && !item.getType().isAir()) {
+                    items.add(item.clone());
+                }
+            }
+
+            if (items.isEmpty()) {
+                player.sendMessage(Component.text("Tu inventario esta vacio. Agrega items antes de crear el kit.", NamedTextColor.RED));
+                return true;
+            }
+
+            String ruta = "kits." + mundoEfectivo + "." + nombreKit;
+            getConfig().set(ruta + ".cooldown", segundos);
+            getConfig().set(ruta + ".items", items);
+            saveConfig();
+
+            player.sendMessage(Component.text("Kit " + nombreKit + " creado para " + mundoEfectivo + " (" + segundos + "s de espera).", NamedTextColor.GREEN));
+            return true;
+        }
+
+        if (cmd.equals("kits")) {
+            ConfigurationSection seccion = getConfig().getConfigurationSection("kits." + mundoEfectivo);
+            if (seccion == null || seccion.getKeys(false).isEmpty()) {
