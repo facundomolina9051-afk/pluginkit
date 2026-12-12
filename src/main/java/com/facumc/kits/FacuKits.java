@@ -150,7 +150,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor, Listener {
         }
     }
 
- private void reclamarKit(Player player, String nombreKitInput) {
+    private void reclamarKit(Player player, String nombreKitInput) {
         String mundoEfectivo = obtenerMundoEfectivo(player.getWorld().getName());
         String nombreKit = nombreKitInput.toLowerCase();
         String ruta = "kits." + mundoEfectivo + "." + nombreKit;
@@ -264,7 +264,11 @@ public class FacuKits extends JavaPlugin implements CommandExecutor, Listener {
                 }
                 return true;
             }
+Usa el código con precaución.
 
+Parte 2B (Pega esto justo debajo de la Parte 2A)
+
+java
             if (args[0].equalsIgnoreCase("reset")) {
                 if (args.length < 3 || args.length > 4) {
                     sender.sendMessage(Component.text("Uso: /facukit reset jugador kit [mundo]", NamedTextColor.RED));
@@ -363,3 +367,32 @@ public class FacuKits extends JavaPlugin implements CommandExecutor, Listener {
 
             String ruta = "kits." + mundoEfectivo + "." + nombreKit;
             getConfig().set(ruta + ".cooldown", segundos);
+            getConfig().set(ruta + ".items", items);
+            saveConfig();
+
+            player.sendMessage(Component.text("Kit " + nombreKit + " creado (" + segundos + "s de espera).", NamedTextColor.GREEN));
+            return true;
+        }
+
+        if (cmd.equals("kits")) {
+            abrirPanelKits(player, mundoEfectivo);
+            return true;
+        }
+
+        if (cmd.equals("kit")) {
+            if (args.length == 0) {
+                abrirPanelKits(player, mundoEfectivo);
+                return true;
+            }
+            if (args.length != 1) {
+                player.sendMessage(Component.text("Uso correcto: /kit o /kit nombre", NamedTextColor.RED));
+                return true;
+            }
+            String kitElegido = args[0];
+            reclamarKit(player, kitElegido);
+            return true;
+        }
+
+        return false;
+    }
+}
