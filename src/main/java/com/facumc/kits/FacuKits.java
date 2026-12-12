@@ -5,6 +5,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -26,12 +27,21 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
     @Override
     public void onEnable() {
         saveDefaultConfig();
-        getCommand("kit").setExecutor(this);
-        getCommand("kits").setExecutor(this);
-        getCommand("crearkit").setExecutor(this);
-        getCommand("jtkit").setExecutor(this);
-        getCommand("facukit").setExecutor(this);
-        getLogger().info("FacuKits activado correctamente en Paper 26.3!");
+        registrarComando("kit");
+        registrarComando("kits");
+        registrarComando("crearkit");
+        registrarComando("jtkit");
+        registrarComando("facukit");
+        getLogger().info("FacuKits activado correctamente!");
+    }
+
+    private void registrarComando(String nombre) {
+        PluginCommand comando = getCommand(nombre);
+        if (comando != null) {
+            comando.setExecutor(this);
+        } else {
+            getLogger().warning("El comando '" + nombre + "' no está registrado en plugin.yml");
+        }
     }
 
     /**
@@ -183,19 +193,16 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
 
             long cooldownSegundos = getConfig().getLong(ruta + ".cooldown", 0);
             String claveCooldown = mundoEfectivo + ":" + nombreKit;
+            Map<String, Long> jugadorCooldowns = cooldowns.computeIfAbsent(player.getUniqueId(), k -> new HashMap<>());
 
-            if (cooldownSegundos > 0 && !player.hasPermission("facukits.bypasscooldown")) {
-                Map<String, Long> playerCooldowns = cooldowns.computeIfAbsent(player.getUniqueId(), k -> new HashMap<>());
+            if (!player.hasPermission("facukits.admin") && jugadorCooldowns.containsKey(claveCooldown)) {
+                long finCooldown = jugadorCooldowns.get(claveCooldown);
                 long ahora = System.currentTimeMillis();
-                if (playerCooldowns.containsKey(claveCooldown)) {
-                    long expira = playerCooldowns.get(claveCooldown);
-                    if (ahora < expira) {
-                        long restante = (expira - ahora) / 1000;
-                        player.sendMessage(Component.text("Debes esperar " + restante + " segundos para volver a reclamar este kit.", NamedTextColor.RED));
-                        return true;
-                    }
+                if (ahora < finCooldown) {
+                    long restantes = (finCooldown - ahora) / 1000;
+                    player.sendMessage(Component.text("Debes esperar " + restantes + " segundos para volver a reclamar este kit.", NamedTextColor.RED));
+                    return true;
                 }
-                playerCooldowns.put(claveCooldown, ahora + (cooldownSegundos * 1000L));
             }
 
             List<?> listaCruda = getConfig().getList(ruta + ".items");
@@ -210,4 +217,4 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
                 }
             }
 
-            player.sendMessage(Component.text("¡Has reclamado el kit ", NamedTextColor.GREEN)
+            if (cooldownSegundos > 0) {
