@@ -61,7 +61,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
             }
 
             if (args.length == 0) {
-                sender.sendMessage(Component.text("Usos: /facukit reload | /facukit cooldown [kit] [segundos] [mundo] | /facukit reset [jugador] [kit]", NamedTextColor.RED));
+                sender.sendMessage(Component.text("Usos: /facukit reload | /facukit cooldown kit segundos | /facukit reset jugador kit", NamedTextColor.RED));
                 return true;
             }
 
@@ -73,7 +73,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
 
             if (args[0].equalsIgnoreCase("cooldown")) {
                 if (args.length < 3 || args.length > 4) {
-                    sender.sendMessage(Component.text("Uso: /facukit cooldown [kit] [segundos] [mundo]", NamedTextColor.RED));
+                    sender.sendMessage(Component.text("Uso: /facukit cooldown kit segundos [mundo]", NamedTextColor.RED));
                     return true;
                 }
 
@@ -95,13 +95,13 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
                 } else if (sender instanceof Player player) {
                     mundoObjetivo = obtenerMundoEfectivo(player.getWorld().getName());
                 } else {
-                    sender.sendMessage(Component.text("Desde consola debes poner el mundo: /facukit cooldown [kit] [segundos] [mundo]", NamedTextColor.RED));
+                    sender.sendMessage(Component.text("Desde consola debes poner el mundo.", NamedTextColor.RED));
                     return true;
                 }
 
                 String ruta = "kits." + mundoObjetivo + "." + nombreKit;
                 if (!getConfig().contains(ruta)) {
-                    sender.sendMessage(Component.text("El kit '" + nombreKit + "' no existe en el mundo '" + mundoObjetivo + "'.", NamedTextColor.RED));
+                    sender.sendMessage(Component.text("El kit '" + nombreKit + "' no existe en '" + mundoObjetivo + "'.", NamedTextColor.RED));
                     return true;
                 }
 
@@ -109,16 +109,16 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
                 saveConfig();
 
                 if (nuevosSegundos == 0) {
-                    sender.sendMessage(Component.text("Cooldown eliminado del kit " + nombreKit + " (" + mundoObjetivo + ").", NamedTextColor.GREEN));
+                    sender.sendMessage(Component.text("Cooldown eliminado del kit " + nombreKit + ".", NamedTextColor.GREEN));
                 } else {
-                    sender.sendMessage(Component.text("Cooldown del kit " + nombreKit + " cambiado a " + nuevosSegundos + "s (" + mundoObjetivo + ").", NamedTextColor.GREEN));
+                    sender.sendMessage(Component.text("Cooldown del kit " + nombreKit + " cambiado a " + nuevosSegundos + "s.", NamedTextColor.GREEN));
                 }
                 return true;
             }
 
             if (args[0].equalsIgnoreCase("reset")) {
                 if (args.length < 3 || args.length > 4) {
-                    sender.sendMessage(Component.text("Uso: /facukit reset [jugador] [kit] [mundo]", NamedTextColor.RED));
+                    sender.sendMessage(Component.text("Uso: /facukit reset jugador kit [mundo]", NamedTextColor.RED));
                     return true;
                 }
 
@@ -153,7 +153,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
                 return true;
             }
             if (args.length != 2) {
-                sender.sendMessage(Component.text("Uso correcto: /jtkit [mundo_a_juntar] [mundo_destino]", NamedTextColor.RED));
+                sender.sendMessage(Component.text("Uso correcto: /jtkit mundo_origen mundo_destino", NamedTextColor.RED));
                 return true;
             }
             String mundoOrigen = args[0].toLowerCase();
@@ -167,11 +167,11 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
             getConfig().set("mundos-juntos." + mundoOrigen, mundoDestino);
             saveConfig();
 
-            sender.sendMessage(Component.text("Listo! Ahora los kits de " + mundoOrigen + " estan juntados con " + mundoDestino + ".", NamedTextColor.GREEN));
+            sender.sendMessage(Component.text("Listo! Kits de " + mundoOrigen + " juntados con " + mundoDestino + ".", NamedTextColor.GREEN));
             return true;
         }
 
-        if (!(sender instanceof Player player)) {
+                if (!(sender instanceof Player player)) {
             sender.sendMessage(Component.text("Este comando solo puede usarse dentro del juego.", NamedTextColor.RED));
             return true;
         }
@@ -184,7 +184,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
                 return true;
             }
             if (args.length != 2) {
-                player.sendMessage(Component.text("Uso correcto: /crearkit [nombre] [cooldown_segundos]", NamedTextColor.RED));
+                player.sendMessage(Component.text("Uso correcto: /crearkit nombre cooldown_segundos", NamedTextColor.RED));
                 return true;
             }
 
@@ -196,7 +196,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
                     throw new NumberFormatException();
                 }
             } catch (NumberFormatException e) {
-                player.sendMessage(Component.text("El cooldown debe ser un numero valido en segundos (ej. 3600).", NamedTextColor.RED));
+                player.sendMessage(Component.text("El cooldown debe ser un numero valido en segundos.", NamedTextColor.RED));
                 return true;
             }
 
@@ -217,10 +217,76 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
             getConfig().set(ruta + ".items", items);
             saveConfig();
 
-            player.sendMessage(Component.text("Kit " + nombreKit + " creado para " + mundoEfectivo + " (" + segundos + "s de espera).", NamedTextColor.GREEN));
+            player.sendMessage(Component.text("Kit " + nombreKit + " creado (" + segundos + "s de espera).", NamedTextColor.GREEN));
             return true;
         }
 
         if (cmd.equals("kits")) {
             ConfigurationSection seccion = getConfig().getConfigurationSection("kits." + mundoEfectivo);
             if (seccion == null || seccion.getKeys(false).isEmpty()) {
+                player.sendMessage(Component.text("No hay kits configurados para este mundo (" + mundoEfectivo + ").", NamedTextColor.YELLOW));
+                return true;
+            }
+
+            Set<String> listaKits = seccion.getKeys(false);
+            player.sendMessage(Component.text("Kits disponibles (" + mundoEfectivo + "): " + String.join(", ", listaKits), NamedTextColor.GOLD));
+            return true;
+        }
+
+        if (cmd.equals("kit")) {
+            if (args.length != 1) {
+                player.sendMessage(Component.text("Uso correcto: /kit nombre", NamedTextColor.RED));
+                return true;
+            }
+
+            String nombreKit = args[0].toLowerCase();
+            String ruta = "kits." + mundoEfectivo + "." + nombreKit;
+
+            if (!getConfig().contains(ruta)) {
+                player.sendMessage(Component.text("El kit '" + nombreKit + "' no existe en este mundo.", NamedTextColor.RED));
+                return true;
+            }
+
+            String permiso = "facukits.kit." + mundoEfectivo + "." + nombreKit;
+            if (!player.hasPermission(permiso) && !player.hasPermission("facukits.admin")) {
+                player.sendMessage(Component.text("No tienes permiso para reclamar este kit (" + permiso + ").", NamedTextColor.RED));
+                return true;
+            }
+
+            long cooldownSegundos = getConfig().getLong(ruta + ".cooldown", 0);
+            String claveCooldown = mundoEfectivo + ":" + nombreKit;
+            Map<String, Long> jugadorCooldowns = cooldowns.computeIfAbsent(player.getUniqueId(), k -> new HashMap<>());
+
+            if (!player.hasPermission("facukits.admin") && jugadorCooldowns.containsKey(claveCooldown)) {
+                long finCooldown = jugadorCooldowns.get(claveCooldown);
+                long ahora = System.currentTimeMillis();
+                if (ahora < finCooldown) {
+                    long restantes = (finCooldown - ahora) / 1000;
+                    player.sendMessage(Component.text("Debes esperar " + restantes + " segundos para volver a reclamar este kit.", NamedTextColor.RED));
+                    return true;
+                }
+            }
+
+            List<?> listaCruda = getConfig().getList(ruta + ".items");
+            if (listaCruda != null) {
+                for (Object obj : listaCruda) {
+                    if (obj instanceof ItemStack item) {
+                        HashMap<Integer, ItemStack> sobrantes = player.getInventory().addItem(item.clone());
+                        for (ItemStack sobrante : sobrantes.values()) {
+                            player.getWorld().dropItemNaturally(player.getLocation(), sobrante);
+                        }
+                    }
+                }
+            }
+
+            if (cooldownSegundos > 0) {
+                jugadorCooldowns.put(claveCooldown, System.currentTimeMillis() + (cooldownSegundos * 1000L));
+            }
+
+            player.sendMessage(Component.text("Has reclamado el kit " + nombreKit + "!", NamedTextColor.GREEN));
+            return true;
+        }
+
+        return false;
+    }
+}
