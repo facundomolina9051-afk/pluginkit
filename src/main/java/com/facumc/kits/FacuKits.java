@@ -2,14 +2,24 @@ package com.facumc.kits;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jetbrains.annotations.NotNull;
 
@@ -20,19 +30,22 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-public class FacuKits extends JavaPlugin implements CommandExecutor {
+public class FacuKits extends JavaPlugin implements CommandExecutor, Listener {
 
     private final Map<UUID, Map<String, Long>> cooldowns = new HashMap<>();
+    private NamespacedKey kitKey;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        kitKey = new NamespacedKey(this, "nombre_kit");
+        getServer().getPluginManager().registerEvents(this, this);
         registrarComando("kit");
         registrarComando("kits");
         registrarComando("crearkit");
         registrarComando("jtkit");
         registrarComando("facukit");
-        getLogger().info("FacuKits activado correctamente!");
+        getLogger().info("FacuKits activado correctamente con panel GUI!");
     }
 
     private void registrarComando(String nombre) {
@@ -48,6 +61,142 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
         String mundo = mundoActual.toLowerCase();
         String destino = getConfig().getString("mundos-juntos." + mundo);
         return (destino != null && !destino.isEmpty()) ? destino.toLowerCase() : mundo;
+    }
+
+    private void abrirPanelKits(Player player, String mundoEfectivo) {
+        ConfigurationSection seccion = getConfig().getConfigurationSection("kits." + mundoEfectivo);
+        if (seccion == null || seccion.getKeys(false).isEmpty()) {
+            player.sendMessage(Component.text("No hay kits configurados para este mundo (" + mundoEfectivo + ").", NamedTextColor.YELLOW));
+            return;
+        }
+
+        Set<String> listaKits = seccion.getKeys(false);
+        int filas = (int) Math.ceil(listaKits.size() / 9.0);
+        int tamano = Math.min(54, Math.max(9, filas * 9));
+
+        Component titulo = Component.text("Kits - " + mundoEfectivo, NamedTextColor.DARK_GRAY);
+        Inventory gui = Bukkit.createInventory(null, tamano, titulo);
+
+        Map<String, Long> jugadorCooldowns = cooldowns.get(player.getUniqueId());
+        long ahora = System.currentTimeMillis();
+
+        for (String nombreKit : listaKits) {
+            String ruta = "kits." + mundoEfectivo + "." + nombreKit;
+            List<?> listaCruda = getConfig().getList(ruta + ".items");
+
+            ItemStack icono = new ItemStack(Material.CHEST);
+            if (listaCruda != null && !listaCruda.isEmpty() && listaCruda.get(0) instanceof ItemStack primero) {
+                icono = primero.clone();
+                icono.setAmount(1);
+            }
+
+            ItemMeta meta = icono.getItemMeta();
+            if (meta != null) {
+                meta.displayName(Component.text("Kit " + nombreKit.toUpperCase(), NamedTextColor.GOLD)
+                        .decoration(TextDecoration.ITALIC, false));
+
+                List<Component> lore = new ArrayList<>();
+                String permiso = "facukits.kit." + mundoEfectivo + "." + nombreKit;
+                boolean tienePermiso = player.hasPermission(permiso) || player.hasPermission("facukits.admin");
+                String claveCooldown = mundoEfectivo + ":" + nombreKit;
+
+                if (!tienePermiso) {
+                    lore.add(Component.text("Estado: Bloqueado (Sin permiso)", NamedTextColor.RED)
+                            .decoration(TextDecoration.ITALIC, false));
+                } else if (!player.hasPermission("facukits.admin") && jugadorCooldowns != null && jugadorCooldowns.containsKey(claveCooldown) && ahora < jugadorCooldowns.get(claveCooldown)) {
+                    long restantes = (jugadorCooldowns.get(claveCooldown) - ahora) / 1000;
+                    lore.add(Component.text("En espera: " + restantes + "s restantes", NamedTextColor.YELLOW)
+                            .decoration(TextDecoration.ITALIC, false));
+                } else {
+                    lore.add(Component.text("Estado: Disponible", NamedTextColor.GREEN)
+                            .decoration(TextDecoration.ITALIC, false));
+                    lore.add(Component.text("Haz clic para reclamar", NamedTextColor.GRAY)
+                            .decoration(TextDecoration.ITALIC, false));
+                }
+
+                meta.lore(lore);
+                meta.getPersistentDataContainer().set(kitKey, PersistentDataType.STRING, nombreKit);
+                icono.setItemMeta(meta);
+            }
+
+            gui.addItem(icono);
+        }
+
+        player.openInventory(gui);
+    }
+
+    @EventHandler
+    public void alHacerClicEnPanel(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) {
+            return;
+        }
+
+        String tituloPlano = PlainTextComponentSerializer.plainText().serialize(event.getView().title());
+        if (!tituloPlano.startsWith("Kits - ")) {
+            return;
+        }
+
+        event.setCancelled(true);
+
+        ItemStack clicado = event.getCurrentItem();
+        if (clicado == null || clicado.getType().isAir() || !clicado.hasItemMeta()) {
+            return;
+        }
+
+        String nombreKit = clicado.getItemMeta().getPersistentDataContainer().get(kitKey, PersistentDataType.STRING);
+        if (nombreKit != null) {
+            player.closeInventory();
+            reclamarKit(player, nombreKit);
+        }
+    }
+
+ private void reclamarKit(Player player, String nombreKitInput) {
+        String mundoEfectivo = obtenerMundoEfectivo(player.getWorld().getName());
+        String nombreKit = nombreKitInput.toLowerCase();
+        String ruta = "kits." + mundoEfectivo + "." + nombreKit;
+
+        if (!getConfig().contains(ruta)) {
+            player.sendMessage(Component.text("El kit '" + nombreKit + "' no existe en este mundo.", NamedTextColor.RED));
+            return;
+        }
+
+        String permiso = "facukits.kit." + mundoEfectivo + "." + nombreKit;
+        if (!player.hasPermission(permiso) && !player.hasPermission("facukits.admin")) {
+            player.sendMessage(Component.text("No tienes permiso para reclamar este kit (" + permiso + ").", NamedTextColor.RED));
+            return;
+        }
+
+        long cooldownSegundos = getConfig().getLong(ruta + ".cooldown", 0);
+        String claveCooldown = mundoEfectivo + ":" + nombreKit;
+        Map<String, Long> jugadorCooldowns = cooldowns.computeIfAbsent(player.getUniqueId(), k -> new HashMap<>());
+
+        if (!player.hasPermission("facukits.admin") && jugadorCooldowns.containsKey(claveCooldown)) {
+            long finCooldown = jugadorCooldowns.get(claveCooldown);
+            long ahora = System.currentTimeMillis();
+            if (ahora < finCooldown) {
+                long restantes = (finCooldown - ahora) / 1000;
+                player.sendMessage(Component.text("Debes esperar " + restantes + " segundos para volver a reclamar este kit.", NamedTextColor.RED));
+                return;
+            }
+        }
+
+        List<?> listaCruda = getConfig().getList(ruta + ".items");
+        if (listaCruda != null) {
+            for (Object obj : listaCruda) {
+                if (obj instanceof ItemStack item) {
+                    HashMap<Integer, ItemStack> sobrantes = player.getInventory().addItem(item.clone());
+                    for (ItemStack sobrante : sobrantes.values()) {
+                        player.getWorld().dropItemNaturally(player.getLocation(), sobrante);
+                    }
+                }
+            }
+        }
+
+        if (cooldownSegundos > 0) {
+            jugadorCooldowns.put(claveCooldown, System.currentTimeMillis() + (cooldownSegundos * 1000L));
+        }
+
+        player.sendMessage(Component.text("Has reclamado el kit " + nombreKit + "!", NamedTextColor.GREEN));
     }
 
     @Override
@@ -171,7 +320,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
             return true;
         }
 
-                if (!(sender instanceof Player player)) {
+        if (!(sender instanceof Player player)) {
             sender.sendMessage(Component.text("Este comando solo puede usarse dentro del juego.", NamedTextColor.RED));
             return true;
         }
@@ -214,79 +363,3 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
 
             String ruta = "kits." + mundoEfectivo + "." + nombreKit;
             getConfig().set(ruta + ".cooldown", segundos);
-            getConfig().set(ruta + ".items", items);
-            saveConfig();
-
-            player.sendMessage(Component.text("Kit " + nombreKit + " creado (" + segundos + "s de espera).", NamedTextColor.GREEN));
-            return true;
-        }
-
-        if (cmd.equals("kits")) {
-            ConfigurationSection seccion = getConfig().getConfigurationSection("kits." + mundoEfectivo);
-            if (seccion == null || seccion.getKeys(false).isEmpty()) {
-                player.sendMessage(Component.text("No hay kits configurados para este mundo (" + mundoEfectivo + ").", NamedTextColor.YELLOW));
-                return true;
-            }
-
-            Set<String> listaKits = seccion.getKeys(false);
-            player.sendMessage(Component.text("Kits disponibles (" + mundoEfectivo + "): " + String.join(", ", listaKits), NamedTextColor.GOLD));
-            return true;
-        }
-
-        if (cmd.equals("kit")) {
-            if (args.length != 1) {
-                player.sendMessage(Component.text("Uso correcto: /kit nombre", NamedTextColor.RED));
-                return true;
-            }
-
-            String nombreKit = args[0].toLowerCase();
-            String ruta = "kits." + mundoEfectivo + "." + nombreKit;
-
-            if (!getConfig().contains(ruta)) {
-                player.sendMessage(Component.text("El kit '" + nombreKit + "' no existe en este mundo.", NamedTextColor.RED));
-                return true;
-            }
-
-            String permiso = "facukits.kit." + mundoEfectivo + "." + nombreKit;
-            if (!player.hasPermission(permiso) && !player.hasPermission("facukits.admin")) {
-                player.sendMessage(Component.text("No tienes permiso para reclamar este kit (" + permiso + ").", NamedTextColor.RED));
-                return true;
-            }
-
-            long cooldownSegundos = getConfig().getLong(ruta + ".cooldown", 0);
-            String claveCooldown = mundoEfectivo + ":" + nombreKit;
-            Map<String, Long> jugadorCooldowns = cooldowns.computeIfAbsent(player.getUniqueId(), k -> new HashMap<>());
-
-            if (!player.hasPermission("facukits.admin") && jugadorCooldowns.containsKey(claveCooldown)) {
-                long finCooldown = jugadorCooldowns.get(claveCooldown);
-                long ahora = System.currentTimeMillis();
-                if (ahora < finCooldown) {
-                    long restantes = (finCooldown - ahora) / 1000;
-                    player.sendMessage(Component.text("Debes esperar " + restantes + " segundos para volver a reclamar este kit.", NamedTextColor.RED));
-                    return true;
-                }
-            }
-
-            List<?> listaCruda = getConfig().getList(ruta + ".items");
-            if (listaCruda != null) {
-                for (Object obj : listaCruda) {
-                    if (obj instanceof ItemStack item) {
-                        HashMap<Integer, ItemStack> sobrantes = player.getInventory().addItem(item.clone());
-                        for (ItemStack sobrante : sobrantes.values()) {
-                            player.getWorld().dropItemNaturally(player.getLocation(), sobrante);
-                        }
-                    }
-                }
-            }
-
-            if (cooldownSegundos > 0) {
-                jugadorCooldowns.put(claveCooldown, System.currentTimeMillis() + (cooldownSegundos * 1000L));
-            }
-
-            player.sendMessage(Component.text("Has reclamado el kit " + nombreKit + "!", NamedTextColor.GREEN));
-            return true;
-        }
-
-        return false;
-    }
-}
