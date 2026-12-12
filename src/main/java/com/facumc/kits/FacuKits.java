@@ -2,6 +2,7 @@ package com.facumc.kits;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -44,10 +45,6 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
         }
     }
 
-    /**
-     * Obtiene el mundo principal al que pertenece el mundo actual.
-     * Si el mundo está juntado con otro, devuelve el mundo destino.
-     */
     private String obtenerMundoEfectivo(String mundoActual) {
         String mundo = mundoActual.toLowerCase();
         String destino = getConfig().getString("mundos-juntos." + mundo);
@@ -58,22 +55,112 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
         String cmd = command.getName().toLowerCase();
 
-        // Comando /facukit reload (Se puede usar en consola o juego)
+        // Comando /facukit <reload|cooldown|reset>
         if (cmd.equals("facukit")) {
             if (!sender.hasPermission("facukits.admin")) {
                 sender.sendMessage(Component.text("No tienes permiso para usar este comando.", NamedTextColor.RED));
                 return true;
             }
-            if (args.length == 1 && args[0].equalsIgnoreCase("reload")) {
+
+            if (args.length == 0) {
+                sender.sendMessage(Component.text("Usos: /facukit reload | /facukit cooldown <kit> <segundos> [mundo] | /facukit reset <jugador> <kit>", NamedTextColor.RED));
+                return true;
+            }
+
+            // Subcomando: /facukit reload
+            if (args[0].equalsIgnoreCase("reload")) {
                 reloadConfig();
                 sender.sendMessage(Component.text("¡Configuración de FacuKits recargada correctamente!", NamedTextColor.GREEN));
                 return true;
             }
-            sender.sendMessage(Component.text("Uso correcto: /facukit reload", NamedTextColor.RED));
+
+            // Subcomando: /facukit cooldown <kit> <segundos> [mundo]
+            if (args[0].equalsIgnoreCase("cooldown")) {
+                if (args.length < 3 || args.length > 4) {
+                    sender.sendMessage(Component.text("Uso: /facukit cooldown <kit> <segundos> [mundo] (pon 0 para quitarlo)", NamedTextColor.RED));
+                    return true;
+                }
+
+                String nombreKit = args[1].toLowerCase();
+                long nuevosSegundos;
+                try {
+                    nuevosSegundos = Long.parseLong(args[2]);
+                    if (nuevosSegundos < 0) throw new NumberFormatException();
+                } catch (NumberFormatException e) {
+                    sender.sendMessage(Component.text("Los segundos deben ser un número válido (0 o mayor).", NamedTextColor.RED));
+                    return true;
+                }
+
+                String mundoObjetivo;
+                if (args.length == 4) {
+                    mundoObjetivo = obtenerMundoEfectivo(args[3]);
+                } else if (sender instanceof Player player) {
+                    mundoObjetivo = obtenerMundoEfectivo(player.getWorld().getName());
+                } else {
+                    sender.sendMessage(Component.text("Desde consola debes especificar el mundo: /facukit cooldown <kit> <segundos> <mundo>", NamedTextColor.RED));
+                    return true;
+                }
+
+                String ruta = "kits." + mundoObjetivo + "." + nombreKit;
+                if (!getConfig().contains(ruta)) {
+                    sender.sendMessage(Component.text("El kit '" + nombreKit + "' no existe en el mundo '" + mundoObjetivo + "'.", NamedTextColor.RED));
+                    return true;
+                }
+
+                getConfig().set(ruta + ".cooldown", nuevosSegundos);
+                saveConfig();
+
+                if (nuevosSegundos == 0) {
+                    sender.sendMessage(Component.text("Cooldown eliminado del kit ", NamedTextColor.GREEN)
+                            .append(Component.text(nombreKit, NamedTextColor.YELLOW))
+                            .append(Component.text(" (" + mundoObjetivo + ").", NamedTextColor.GREEN)));
+                } else {
+                    sender.sendMessage(Component.text("Cooldown del kit ", NamedTextColor.GREEN)
+                            .append(Component.text(nombreKit, NamedTextColor.YELLOW))
+                            .append(Component.text(" cambiado a " + nuevosSegundos + "s (" + mundoObjetivo + ").", NamedTextColor.GREEN)));
+                }
+                return true;
+            }
+
+            // Subcomando: /facukit reset <jugador> <kit> [mundo]
+            if (args[0].equalsIgnoreCase("reset")) {
+                if (args.length < 3 || args.length > 4) {
+                    sender.sendMessage(Component.text("Uso: /facukit reset <jugador> <kit> [mundo]", NamedTextColor.RED));
+                    return true;
+                }
+
+                Player objetivo = Bukkit.getPlayerExact(args[1]);
+                if (objetivo == null) {
+                    sender.sendMessage(Component.text("El jugador '" + args[1] + "' no está conectado.", NamedTextColor.RED));
+                    return true;
+                }
+
+                String nombreKit = args[2].toLowerCase();
+                String mundoObjetivo;
+                if (args.length == 4) {
+                    mundoObjetivo = obtenerMundoEfectivo(args[3]);
+                } else {
+                    mundoObjetivo = obtenerMundoEfectivo(objetivo.getWorld().getName());
+                }
+
+                String claveCooldown = mundoObjetivo + ":" + nombreKit;
+                Map<String, Long> jugadorCooldowns = cooldowns.get(objetivo.getUniqueId());
+                if (jugadorCooldowns != null) {
+                    jugadorCooldowns.remove(claveCooldown);
+                }
+
+                sender.sendMessage(Component.text("Cooldown reiniciado para ", NamedTextColor.GREEN)
+                        .append(Component.text(objetivo.getName(), NamedTextColor.YELLOW))
+                        .append(Component.text(" en el kit ", NamedTextColor.GREEN))
+                        .append(Component.text(nombreKit, NamedTextColor.AQUA)));
+                return true;
+            }
+
+            sender.sendMessage(Component.text("Subcomando no reconocido. Usa: reload, cooldown o reset.", NamedTextColor.RED));
             return true;
         }
 
-        // Comando /jtkit <mundo_a_juntar> <mundo_destino> (Se puede usar en consola o juego)
+        // Comando /jtkit <mundo_a_juntar> <mundo_destino>
         if (cmd.equals("jtkit")) {
             if (!sender.hasPermission("facukits.admin")) {
                 sender.sendMessage(Component.text("No tienes permiso para usar este comando.", NamedTextColor.RED));
@@ -127,94 +214,3 @@ public class FacuKits extends JavaPlugin implements CommandExecutor {
                 segundos = Long.parseLong(args[1]);
                 if (segundos < 0) throw new NumberFormatException();
             } catch (NumberFormatException e) {
-                player.sendMessage(Component.text("El cooldown debe ser un número válido en segundos (ej. 3600).", NamedTextColor.RED));
-                return true;
-            }
-
-            List<ItemStack> items = new ArrayList<>();
-            for (ItemStack item : player.getInventory().getContents()) {
-                if (item != null && !item.getType().isAir()) {
-                    items.add(item.clone());
-                }
-            }
-
-            if (items.isEmpty()) {
-                player.sendMessage(Component.text("Tu inventario está vacío. Agrega ítems antes de crear el kit.", NamedTextColor.RED));
-                return true;
-            }
-
-            String ruta = "kits." + mundoEfectivo + "." + nombreKit;
-            getConfig().set(ruta + ".cooldown", segundos);
-            getConfig().set(ruta + ".items", items);
-            saveConfig();
-
-            player.sendMessage(Component.text("Kit ", NamedTextColor.GREEN)
-                    .append(Component.text(nombreKit, NamedTextColor.YELLOW))
-                    .append(Component.text(" creado para el grupo de mundos ", NamedTextColor.GREEN))
-                    .append(Component.text(mundoEfectivo, NamedTextColor.AQUA))
-                    .append(Component.text(" (" + segundos + "s de espera).", NamedTextColor.GREEN)));
-            return true;
-        }
-
-        // Comando /kits
-        if (cmd.equals("kits")) {
-            ConfigurationSection seccion = getConfig().getConfigurationSection("kits." + mundoEfectivo);
-            if (seccion == null || seccion.getKeys(false).isEmpty()) {
-                player.sendMessage(Component.text("No hay kits configurados para este mundo (" + mundoEfectivo + ").", NamedTextColor.YELLOW));
-                return true;
-            }
-
-            Set<String> listaKits = seccion.getKeys(false);
-            player.sendMessage(Component.text("Kits disponibles (" + mundoEfectivo + "): ", NamedTextColor.GOLD)
-                    .append(Component.text(String.join(", ", listaKits), NamedTextColor.WHITE)));
-            return true;
-        }
-
-        // Comando /kit <nombre>
-        if (cmd.equals("kit")) {
-            if (args.length != 1) {
-                player.sendMessage(Component.text("Uso correcto: /kit <nombre>", NamedTextColor.RED));
-                return true;
-            }
-
-            String nombreKit = args[0].toLowerCase();
-            String ruta = "kits." + mundoEfectivo + "." + nombreKit;
-
-            if (!getConfig().contains(ruta)) {
-                player.sendMessage(Component.text("El kit '" + nombreKit + "' no existe en este mundo.", NamedTextColor.RED));
-                return true;
-            }
-
-            String permiso = "facukits.kit." + mundoEfectivo + "." + nombreKit;
-            if (!player.hasPermission(permiso) && !player.hasPermission("facukits.admin")) {
-                player.sendMessage(Component.text("No tienes permiso para reclamar este kit (" + permiso + ").", NamedTextColor.RED));
-                return true;
-            }
-
-            long cooldownSegundos = getConfig().getLong(ruta + ".cooldown", 0);
-            String claveCooldown = mundoEfectivo + ":" + nombreKit;
-            Map<String, Long> jugadorCooldowns = cooldowns.computeIfAbsent(player.getUniqueId(), k -> new HashMap<>());
-
-            if (!player.hasPermission("facukits.admin") && jugadorCooldowns.containsKey(claveCooldown)) {
-                long finCooldown = jugadorCooldowns.get(claveCooldown);
-                long ahora = System.currentTimeMillis();
-                if (ahora < finCooldown) {
-                    long restantes = (finCooldown - ahora) / 1000;
-                    player.sendMessage(Component.text("Debes esperar " + restantes + " segundos para volver a reclamar este kit.", NamedTextColor.RED));
-                    return true;
-                }
-            }
-
-            List<?> listaCruda = getConfig().getList(ruta + ".items");
-            if (listaCruda != null) {
-                for (Object obj : listaCruda) {
-                    if (obj instanceof ItemStack item) {
-                        HashMap<Integer, ItemStack> sobrantes = player.getInventory().addItem(item.clone());
-                        for (ItemStack sobrante : sobrantes.values()) {
-                            player.getWorld().dropItemNaturally(player.getLocation(), sobrante);
-                        }
-                    }
-                }
-            }
-
-            if (cooldownSegundos > 0) {
