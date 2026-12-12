@@ -19,5 +19,5 @@ commands:
     permission: facukits.admin
   facukit:
     description: Comandos administrativos de FacuKits
-    usage: /facukit reload
+    usage: /facukit <reload|cooldown|reset>
     permission: facukits.admin
