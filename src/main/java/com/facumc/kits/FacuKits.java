@@ -63,7 +63,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor, Listener {
         return (destino != null && !destino.isEmpty()) ? destino.toLowerCase() : mundo;
     }
 
-    private void abrirPanelKits(Player player, String mundoEfectivo) {
+        private void abrirPanelKits(Player player, String mundoEfectivo) {
         ConfigurationSection seccion = getConfig().getConfigurationSection("kits." + mundoEfectivo);
         if (seccion == null || seccion.getKeys(false).isEmpty()) {
             player.sendMessage(Component.text("No hay kits configurados para este mundo (" + mundoEfectivo + ").", NamedTextColor.YELLOW));
@@ -264,12 +264,8 @@ public class FacuKits extends JavaPlugin implements CommandExecutor, Listener {
                 }
                 return true;
             }
-Usa el código con precaución.
 
-Parte 2B (Pega esto justo debajo de la Parte 2A)
-
-java
-            if (args[0].equalsIgnoreCase("reset")) {
+                    if (args[0].equalsIgnoreCase("reset")) {
                 if (args.length < 3 || args.length > 4) {
                     sender.sendMessage(Component.text("Uso: /facukit reset jugador kit [mundo]", NamedTextColor.RED));
                     return true;
