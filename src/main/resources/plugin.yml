@@ -4,14 +4,18 @@ main: com.facumc.kits.FacuKits
 api-version: '1.21'
 commands:
   kit:
-    description: Reclama un kit disponible en tu mundo actual
-    usage: /kit nombre
+    description: Abre el panel de kits o reclama un kit directamente
+    usage: /kit [nombre]
   kits:
-    description: Muestra los kits disponibles en tu mundo actual
+    description: Abre el panel de kits disponibles en tu mundo actual
     usage: /kits
   crearkit:
     description: Crea un kit con tu inventario actual para el mundo en el que estas
     usage: /crearkit nombre segundos
+    permission: facukits.admin
+  eliminarkit:
+    description: Elimina un kit existente
+    usage: /eliminarkit nombre [mundo]
     permission: facukits.admin
   jtkit:
     description: Junta dos mundos para que compartan los mismos kits
