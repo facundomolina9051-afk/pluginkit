@@ -43,6 +43,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor, Listener {
         registrarComando("kit");
         registrarComando("kits");
         registrarComando("crearkit");
+        registrarComando("eliminarkit");
         registrarComando("jtkit");
         registrarComando("facukit");
         getLogger().info("FacuKits activado correctamente con panel GUI!");
@@ -63,7 +64,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor, Listener {
         return (destino != null && !destino.isEmpty()) ? destino.toLowerCase() : mundo;
     }
 
-        private void abrirPanelKits(Player player, String mundoEfectivo) {
+    private void abrirPanelKits(Player player, String mundoEfectivo) {
         ConfigurationSection seccion = getConfig().getConfigurationSection("kits." + mundoEfectivo);
         if (seccion == null || seccion.getKeys(false).isEmpty()) {
             player.sendMessage(Component.text("No hay kits configurados para este mundo (" + mundoEfectivo + ").", NamedTextColor.YELLOW));
@@ -150,7 +151,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor, Listener {
         }
     }
 
-    private void reclamarKit(Player player, String nombreKitInput) {
+ private void reclamarKit(Player player, String nombreKitInput) {
         String mundoEfectivo = obtenerMundoEfectivo(player.getWorld().getName());
         String nombreKit = nombreKitInput.toLowerCase();
         String ruta = "kits." + mundoEfectivo + "." + nombreKit;
@@ -265,7 +266,7 @@ public class FacuKits extends JavaPlugin implements CommandExecutor, Listener {
                 return true;
             }
 
-                    if (args[0].equalsIgnoreCase("reset")) {
+            if (args[0].equalsIgnoreCase("reset")) {
                 if (args.length < 3 || args.length > 4) {
                     sender.sendMessage(Component.text("Uso: /facukit reset jugador kit [mundo]", NamedTextColor.RED));
                     return true;
@@ -293,6 +294,40 @@ public class FacuKits extends JavaPlugin implements CommandExecutor, Listener {
             }
 
             sender.sendMessage(Component.text("Subcomando no reconocido. Usa: reload, cooldown o reset.", NamedTextColor.RED));
+            return true;
+        }
+
+            if (cmd.equals("eliminarkit")) {
+            if (!sender.hasPermission("facukits.admin")) {
+                sender.sendMessage(Component.text("No tienes permiso para eliminar kits.", NamedTextColor.RED));
+                return true;
+            }
+            if (args.length < 1 || args.length > 2) {
+                sender.sendMessage(Component.text("Uso correcto: /eliminarkit nombre [mundo]", NamedTextColor.RED));
+                return true;
+            }
+
+            String nombreKit = args[0].toLowerCase();
+            String mundoObjetivo;
+            if (args.length == 2) {
+                mundoObjetivo = obtenerMundoEfectivo(args[1]);
+            } else if (sender instanceof Player player) {
+                mundoObjetivo = obtenerMundoEfectivo(player.getWorld().getName());
+            } else {
+                sender.sendMessage(Component.text("Desde consola debes especificar el mundo: /eliminarkit nombre mundo", NamedTextColor.RED));
+                return true;
+            }
+
+            String ruta = "kits." + mundoObjetivo + "." + nombreKit;
+            if (!getConfig().contains(ruta)) {
+                sender.sendMessage(Component.text("El kit '" + nombreKit + "' no existe en '" + mundoObjetivo + "'.", NamedTextColor.RED));
+                return true;
+            }
+
+            getConfig().set(ruta, null);
+            saveConfig();
+
+            sender.sendMessage(Component.text("Kit '" + nombreKit + "' eliminado de '" + mundoObjetivo + "' correctamente!", NamedTextColor.GREEN));
             return true;
         }
 
